@@ -15,7 +15,11 @@ plays the alarm sound and animates Mochi the cat.
   (a task that is still not done when its day is over)
 - A celebration every time the points reach 50, 100, 150 ...
 - Calendar, notes with search, and notifications
-- Mochi the cat bounces, blinks, talks and cheers you on
+- Mochi the cat bounces, blinks, tilts its head, talks and cheers you on,
+  and droops its ears when a task is missed
+- Animations: a ringing alarm bell with a swinging clapper and sound waves,
+  floating +5 / -3 points, numbers that count up, a shining points bar and
+  confetti on the celebration screen
 
 ## Files
 

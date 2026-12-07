@@ -275,6 +275,67 @@
   .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
   .switch.on { background: var(--brown); }
   .switch.on::after { left: 22px; }
+
+  /* ---------- animations: Mochi ---------- */
+  /* Mochi pops in when a screen opens */
+  .screen.active .mochi > svg, .overlay.show .mochi > svg { animation: mochiIn .55s cubic-bezier(.3, 1.6, .5, 1) both; }
+  @keyframes mochiIn { from { opacity: 0; transform: translateY(18px) scale(.8); } }
+  /* now and then Mochi tilts its head */
+  .mochi.wiggle .breathe { animation: wiggle 1s ease-in-out; }
+  @keyframes wiggle { 25% { transform: rotate(-5deg); } 60% { transform: rotate(4deg); } 85% { transform: rotate(-1deg); } }
+  /* a task was missed: ears droop and Mochi shakes its head */
+  .mochi.sad .breathe { animation: sadShake .9s ease-in-out; }
+  .mochi.sad .ear-l { animation: none; transform: rotate(-20deg); }
+  .mochi.sad .ear-r { animation: none; transform: rotate(20deg); }
+  .mochi .ear-l, .mochi .ear-r { transition: transform .3s ease; }
+  @keyframes sadShake { 0%, 100% { transform: translateY(4px); } 20%, 60% { transform: translate(-5px, 4px) rotate(-3deg); } 40%, 80% { transform: translate(5px, 4px) rotate(3deg); } }
+
+  /* ---------- animations: alarm bell ---------- */
+  #alarm.show .bell { animation: bellDrop .6s cubic-bezier(.3, 1.5, .5, 1) both; }
+  @keyframes bellDrop { from { opacity: 0; transform: translateY(-40px) scale(.6); } }
+  #alarm .bell .clapper { transform-origin: 105px 60px; animation: clap .5s ease-in-out infinite alternate; }
+  @keyframes clap { from { transform: rotate(14deg); } to { transform: rotate(-14deg); } }
+  #alarm .bell .rays-l { animation: raysL .5s ease-in-out infinite alternate; }
+  #alarm .bell .rays-r { animation: raysR .5s ease-in-out infinite alternate; }
+  @keyframes raysL { from { opacity: .3; transform: translateX(6px); } to { opacity: 1; transform: translateX(-3px); } }
+  @keyframes raysR { from { opacity: 1; transform: translateX(3px); } to { opacity: .3; transform: translateX(-6px); } }
+  #alarm .bell .pulse { transform-box: fill-box; transform-origin: center; opacity: 0; animation: pulse 1.8s ease-out infinite; }
+  #alarm .bell .pulse.p2 { animation-delay: .9s; }
+  @keyframes pulse { from { opacity: .5; transform: scale(.6); } to { opacity: 0; transform: scale(1.9); } }
+  #alarm h2 span { display: inline-block; animation: nameBeat 1s ease-in-out infinite alternate; }
+  @keyframes nameBeat { to { transform: scale(1.07); } }
+  /* the bell in the header jiggles while a reminder is waiting */
+  .icon-btn:has(.dot:not([hidden])) svg { transform-origin: 50% 12%; animation: jiggle 2.6s ease-in-out infinite; }
+  .icon-btn .dot { animation: dotPulse 1.6s ease-out infinite; }
+  @keyframes jiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(16deg); } 80% { transform: rotate(-13deg); } 85% { transform: rotate(8deg); } 90% { transform: rotate(-4deg); } }
+  @keyframes dotPulse { from { box-shadow: 0 0 0 0 rgba(217, 128, 106, .7); } to { box-shadow: 0 0 0 7px rgba(217, 128, 106, 0); } }
+
+  /* ---------- animations: points ---------- */
+  .float-pts { position: absolute; z-index: 45; font-size: 19px; font-weight: 800; pointer-events: none; text-shadow: 0 1px 0 #fff, 0 0 6px #fff; }
+  .float-pts.plus { color: #b07a1e; animation: ptsUp 1.2s ease-out forwards; }
+  .float-pts.minus { color: #b5523f; animation: ptsDown 1.4s ease-out forwards; }
+  @keyframes ptsUp { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 20% { opacity: 1; transform: translateY(-6px) scale(1.25); } 100% { opacity: 0; transform: translateY(-56px) scale(1); } }
+  @keyframes ptsDown { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: 1; transform: scale(1.3); } 30%, 50% { transform: translateX(-5px); } 40%, 60% { transform: translateX(5px); } 100% { opacity: 0; transform: translateY(42px); } }
+  #totalPts, #sPoints { display: inline-block; }
+  .gain { animation: gain .6s ease; }
+  .loss { animation: loss .6s ease; color: #b5523f !important; }
+  .nav button.gain, .nav button.loss { animation: none; color: inherit !important; }
+  .nav button.gain svg { animation: gain .6s ease; }
+  .nav button.loss svg { animation: loss .6s ease; color: #b5523f; }
+  @keyframes gain { 40% { transform: scale(1.35) translateY(-3px); } }
+  @keyframes loss { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+  .result svg { animation: starFloat 3s ease-in-out infinite; }
+  .result svg.pop { animation: starPop .7s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes starFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(7deg); } }
+  @keyframes starPop { 40% { transform: scale(1.4) rotate(-25deg); } }
+  /* a light sweeps across the points bar */
+  .progress div { position: relative; overflow: hidden; }
+  .progress div::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .4) 50%, transparent 80%); animation: shimmer 2.6s ease-in-out infinite; }
+  @keyframes shimmer { 60%, 100% { transform: translateX(100%); } }
+  /* confetti on the celebration screen */
+  .confetti { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; pointer-events: none; z-index: 5; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(480px) rotate(620deg); } }
 </style>
 </head>
 <body>
@@ -414,13 +475,16 @@
   <!-- ===================== 7. ALARM ===================== -->
   <div class="overlay" id="alarm">
     <svg class="bell" viewBox="0 0 210 146" fill="none" stroke-linecap="round">
+      <circle class="pulse" cx="105" cy="68" r="34" stroke="#fbeee0" stroke-width="3"/>
+      <circle class="pulse p2" cx="105" cy="68" r="34" stroke="#fbeee0" stroke-width="3"/>
       <g class="body-bell">
+        <g class="clapper"><path d="M90 112a15 15 0 0 0 30 0z" fill="#f2d7b7"/></g>
         <path d="M105 22c-22 0-36 17-36 40v22c0 10-6 18-14 24h100c-8-6-14-14-14-24V62c0-23-14-40-36-40z" fill="#f2d7b7"/>
-        <path d="M90 112a15 15 0 0 0 30 0z" fill="#f2d7b7"/><path d="M98 18a7 7 0 0 1 14 0" stroke="#f2d7b7" stroke-width="6"/>
+        <path d="M98 18a7 7 0 0 1 14 0" stroke="#f2d7b7" stroke-width="6"/>
         <path d="M74 98c10 3 52 3 62 0" stroke="#e1bd99" stroke-width="3"/>
       </g>
-      <g stroke="#fbeee0" stroke-width="5"><path d="M30 44l18 12M22 76h22M30 108l18-12M180 44l-18 12M188 76h-22M180 108l-18-12"/>
-        <path d="M66 30q-8 10-8 22M144 30q8 10 8 22" stroke-width="4"/></g>
+      <g class="rays-l" stroke="#fbeee0" stroke-width="5"><path d="M30 44l18 12M22 76h22M30 108l18-12"/><path d="M66 30q-8 10-8 22" stroke-width="4"/></g>
+      <g class="rays-r" stroke="#fbeee0" stroke-width="5"><path d="M180 44l-18 12M188 76h-22M180 108l-18-12"/><path d="M144 30q8 10 8 22" stroke-width="4"/></g>
     </svg>
     <h2>Time to do your task!<br><span id="alarmName">Finish Project</span></h2>
     <button class="btn" onclick="closeAlarm()">OK</button>
@@ -628,6 +692,73 @@ function floatHeart(el) {
   document.getElementById('phone').appendChild(h);
   setTimeout(() => h.remove(), 1200);
 }
+/* Restart a one-time CSS animation by removing and adding its class. */
+function replay(el, cls, ms = 800) {
+  if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el['_t' + cls]);
+  el['_t' + cls] = setTimeout(() => el.classList.remove(cls), ms);
+}
+/* Now and then Mochi tilts its head or hops a little. */
+setInterval(() => {
+  const cats = document.querySelectorAll('.screen.active .mochi');
+  if (cats.length) replay(cats[Math.floor(Math.random() * cats.length)], Math.random() < .5 ? 'wiggle' : 'bounce', 1000);
+}, 6500);
+
+/* Count a number up or down smoothly instead of jumping. */
+function countTo(el, to, fmt) {
+  const from = el._val === undefined ? to : el._val;
+  el._val = to;
+  if (from === to) { if (!el._busy) el.textContent = fmt(to); return; }
+  cancelAnimationFrame(el._raf);
+  const start = performance.now();
+  el._busy = true;
+  const step = now => {
+    const k = Math.min(1, (now - start) / 700), ease = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(Math.round(from + (to - from) * ease));
+    if (k < 1) el._raf = requestAnimationFrame(step); else el._busy = false;
+  };
+  el._raf = requestAnimationFrame(step);
+}
+/* "+5" floats up (or "-3" shakes and falls) from a spot on the screen. */
+function floatPoints(rect, diff) {
+  const phone = document.getElementById('phone').getBoundingClientRect(), scale = phone.width / 360;
+  const f = document.createElement('span');
+  f.className = `float-pts ${diff > 0 ? 'plus' : 'minus'}`;
+  f.textContent = diff > 0 ? `+${diff}` : `${diff}`;
+  f.style.left = `${(rect.left - phone.left + rect.width / 2) / scale - 12}px`;
+  f.style.top = `${(rect.top - phone.top) / scale - 10}px`;
+  document.getElementById('phone').appendChild(f);
+  setTimeout(() => f.remove(), 1500);
+}
+/* Points went up or down: animate the numbers, the trophy and the star,
+   and make Mochi sad when points were lost. */
+function pointsEffect(diff, rect) {
+  const cls = diff > 0 ? 'gain' : 'loss';
+  replay(document.getElementById('totalPts'), cls);
+  replay(document.getElementById('sPoints'), cls);
+  document.querySelectorAll('.nav button:nth-child(3)').forEach(b => replay(b, cls));
+  if (diff > 0) replay(document.querySelector('.result svg'), 'pop');
+  else document.querySelectorAll('.screen.active .mochi').forEach(m => replay(m, 'sad', 1800));
+  const spot = rect || (current === 'routine' ? document.getElementById('totalPts')
+    : document.querySelector('.screen.active .nav button:nth-child(3)') || document.querySelector('.screen.active .bar .title'));
+  if (spot) floatPoints(spot.getBoundingClientRect ? spot.getBoundingClientRect() : spot, diff);
+}
+/* Confetti for the celebration screen. */
+function confetti() {
+  const box = document.getElementById('celebrate'), colors = ['#f3c25a', '#d9806a', '#8a5b3e', '#f2b8a8', '#c9946a'];
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('span');
+    c.className = 'confetti';
+    c.style.left = `${Math.random() * 100}%`;
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = `${1.8 + Math.random() * 1.6}s`;
+    c.style.animationDelay = `${Math.random() * .7}s`;
+    box.appendChild(c);
+    setTimeout(() => c.remove(), 4300);
+  }
+}
+
 /* Mochi blinks now and then (eyes open for a moment). */
 setInterval(() => {
   document.querySelectorAll('.screen.active .mochi, .overlay.show .mochi').forEach(m => {
@@ -637,6 +768,7 @@ setInterval(() => {
 
 /* ============================ state ============================ */
 let tasks = [], points = 0, goal = 50, penalty = 3;
+let loaded = false, tapRect = null;   /* for the points animations */
 let current = 'welcome', previous = 'home';
 let viewMonth = new Date(); viewMonth.setDate(1);
 let selected = todayStr();
@@ -678,10 +810,13 @@ async function api(action, params = {}) {
       celebrate: cel, missed: mis, alarms: list.filter(t => t.alarm).map(t => t.id), tasks: list };
     document.getElementById('banner').classList.remove('show');
     document.getElementById('sBackend').textContent = 'connected';
+    const before = points;
     tasks = data.tasks; points = data.points; goal = data.goal; penalty = data.penalty || 3;
     if (!data.ok) toast(data.message);
     else if (data.missed > 0) toast(`Missed ${data.missed} task${data.missed === 1 ? '' : 's'}: -${data.missed * penalty} points`);
     render();
+    if (loaded && points !== before) pointsEffect(points - before, tapRect);
+    loaded = true; tapRect = null;
     ringAlarms(data);
     return data;
   } catch (e) {
@@ -725,7 +860,7 @@ function render() {
   document.getElementById('bellDot').hidden = !tasks.some(t => t.reminded && !t.done && !t.failed);
   document.getElementById('sSound').classList.toggle('on', sound);
   document.getElementById('sName').value = name || '';
-  document.getElementById('sPoints').textContent = points;
+  countTo(document.getElementById('sPoints'), points, n => n);
   renderCalendar(); renderNotes(); renderNotifications(); renderRoutine();
 }
 
@@ -754,7 +889,7 @@ function renderCalendar() {
 function rowState(t) { return t.done ? 'done' : t.failed ? 'failed' : ''; }
 function checkBtn(t) {
   if (t.failed) return `<button class="check miss" disabled onclick="event.stopPropagation()" aria-label="Missed, -${penalty} points">&times;</button>`;
-  return `<button class="check ${t.done ? 'on' : ''}" onclick="event.stopPropagation(); complete(${t.id})" aria-label="Mark done">${t.done ? icon('tick') : ''}</button>`;
+  return `<button class="check ${t.done ? 'on' : ''}" onclick="event.stopPropagation(); complete(${t.id}, this)" aria-label="Mark done">${t.done ? icon('tick') : ''}</button>`;
 }
 function pick(s) { selected = s; renderCalendar(); }
 function moveMonth(step) { viewMonth.setMonth(viewMonth.getMonth() + step); renderCalendar(); }
@@ -793,11 +928,11 @@ function renderRoutine() {
     : '<div class="empty">No daily tasks yet.<br>Tick "Daily Reminder" when you add a task.</div>';
   const doneToday = tasks.filter(t => t.done && t.due.slice(0, 10) === today).length;
   const left = daily.filter(t => !t.done).length;
-  document.getElementById('todayPts').textContent = `+${doneToday * 5} Points!`;
+  countTo(document.getElementById('todayPts'), doneToday * 5, n => `+${n} Points!`);
   document.getElementById('todayMsg').textContent = daily.length && !left ? 'All tasks completed on time!'
     : doneToday ? `${left} routine task${left === 1 ? '' : 's'} to go. You can do it!` : `Finish a task to earn 5 points. A missed task costs ${penalty}.`;
   const shown = points > 0 && points % goal === 0 ? goal : points % goal;
-  document.getElementById('totalPts').textContent = `${shown} / ${goal}`;
+  countTo(document.getElementById('totalPts'), shown, n => `${n} / ${goal}`);
   document.getElementById('bar').style.width = `${shown / goal * 100}%`;
 }
 
@@ -836,9 +971,10 @@ async function saveTask() {
 }
 
 /* ======================= complete / delete ======================= */
-async function complete(id) {
+async function complete(id, btn) {
   const t = tasks.find(x => x.id === id);
   if (!t || t.done || t.failed) return;
+  if (btn) tapRect = btn.getBoundingClientRect();   /* "+5" floats up from here */
   const data = await api('complete', { id });
   if (data && data.ok) {
     if (data.celebrate) showCelebrate(); else cheer(['Yay! +5 points!', 'Purr~ great job!', 'Meow! One done!'][Math.floor(Math.random() * 3)]);
@@ -894,7 +1030,7 @@ function ringAlarms(data) {
 }
 
 /* ========================= celebration ========================= */
-function showCelebrate() { document.getElementById('celePts').textContent = points; document.getElementById('celebrate').classList.add('show'); beep(); }
+function showCelebrate() { document.getElementById('celePts').textContent = points; document.getElementById('celebrate').classList.add('show'); beep(); confetti(); }
 function closeCelebrate() { document.getElementById('celebrate').classList.remove('show'); show('routine'); }
 
 /* ======================= scale the phone ======================= */
