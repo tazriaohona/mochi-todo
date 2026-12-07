@@ -63,7 +63,7 @@ You need GCC (for example MinGW), XAMPP and a web browser.
 2. Copy `todo.exe` into `C:\xampp\cgi-bin\`
 3. Create the folder `C:\xampp\htdocs\todo\` and copy `index.html` into it.
 4. Start Apache in the XAMPP Control Panel.
-5. Open <http://localhost/todo/> in the browser.
+5. Open <https://tazriaohona.github.io/mochi-todo/> in the browser.
 6. Press **Get Started**. Turn on **Alarm sound** in Settings (browsers only
    allow sound after you click something).
 7. Open the Calendar, press **+**, choose the alarm time "(in 1 min)", save
