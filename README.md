@@ -1,9 +1,5 @@
 # Mochi To-Do List and Alarm Reminder System
 
-| Contributor | ID | Section | Work |
-| --- | --- | --- | --- |
-| **Jannatul Tazri** | 262-35-174 | 48-B2 Lab | Idea, implementation and everything |
-
 A beginner C programming project with a web interface. All task logic
 (tasks, alarms, points, saving) is written in C. The web page only shows the
 screens, plays the alarm sound and animates Mochi the cat.
