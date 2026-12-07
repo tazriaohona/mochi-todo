@@ -1,0 +1,11 @@
+# compiled program
+*.exe
+*.o
+
+# data the program saves while running
+todo_tasks.txt
+todo_points.txt
+add.txt
+
+# old project archive
+*.zip
