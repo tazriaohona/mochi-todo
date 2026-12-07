@@ -4,13 +4,15 @@
  * The web page sends a few lines of text, for example:
  *     add
  *     Read Book
- *     2026-12-18T19:00
+ *     2026-12-18
+ *     19:00
  *     0
- * Apache runs this program (CGI). The program reads those lines, changes
- * the task list, saves it to text files and prints the list back.
+ * The program reads them with scanf, changes the task list, saves it to
+ * a text file and prints the list back for the web page.
  *
  * Points: +5 for every completed task.
  *         -3 for every failed task (not done when its day is over).
+ *         At 50, 100, 150 ... points the page shows a celebration.
  *
  * Compile:  gcc todo.c -o todo.exe
  */
@@ -19,207 +21,202 @@
 #include <string.h>
 #include <time.h>
 
-#define MAX 100     /* most tasks we can store          */
-#define GOAL 50     /* celebration at 50, 100, 150 ...  */
-#define BONUS 5     /* points for a completed task      */
-#define PENALTY 3   /* points lost for a failed task    */
-
 /* One task. */
 struct Task {
-    char name[256];  /* task name                                 */
-    char due[20];    /* date and alarm time, e.g. 2026-12-18T19:00 */
-    int done;        /* 1 = completed                             */
-    int reminded;    /* 1 = the alarm already rang                */
-    int daily;       /* 1 = repeats every day (daily routine)     */
-    int failed;      /* 1 = its day ended before it was done      */
+    char name[300];  /* task name, e.g. Read Book            */
+    char date[11];   /* e.g. 2026-12-18                      */
+    char time[6];    /* alarm time, e.g. 19:00               */
+    int done;        /* 1 = completed                        */
+    int reminded;    /* 1 = the alarm already rang           */
+    int daily;       /* 1 = repeats every day                */
+    int failed;      /* 1 = its day ended before it was done */
 };
 
-struct Task tasks[MAX];  /* all tasks                 */
-int count = 0;           /* how many tasks are stored */
-int points = 0;          /* reward points             */
-
-/* Read one line sent by the web page and remove the Enter at its end. */
-void readLine(char text[], int size) {
-    text[0] = '\0';
-    fgets(text, size, stdin);
-    for (int i = 0; text[i] != '\0'; i++) {
-        if (text[i] == '\n' || text[i] == '\r') {
-            text[i] = '\0';
-        }
-    }
-}
+struct Task tasks[100];  /* all tasks (at most 100) */
+int count = 0;           /* how many tasks we have  */
+int points = 0;          /* reward points           */
 
 /* Add a new task at the end of the array. */
-void addTask(char name[], char due[], int daily) {
-    strcpy(tasks[count].name, name);
-    strcpy(tasks[count].due, due);
+void addTask(char newName[], char newDate[], char newTime[], int newDaily) {
+    strcpy(tasks[count].name, newName);
+    strcpy(tasks[count].date, newDate);
+    strcpy(tasks[count].time, newTime);
     tasks[count].done = 0;
     tasks[count].reminded = 0;
-    tasks[count].daily = daily;
+    tasks[count].daily = newDaily;
     tasks[count].failed = 0;
     count++;
 }
 
 /* Delete a task: every task after it moves one place to the left. */
 void deleteTask(int index) {
-    for (int i = index; i < count - 1; i++) {
+    int i;
+    for (i = index; i < count - 1; i++) {
         tasks[i] = tasks[i + 1];
     }
     count--;
 }
 
 /* Complete a task and give 5 points.
-   Returns 1 when the points reach 50, 100, 150 ... (celebration). */
+   Returns 1 when the points reach 50, 100, 150 ... (time to celebrate). */
 int completeTask(int index) {
     tasks[index].done = 1;
-    points = points + BONUS;
-    if (points % GOAL == 0) {
+    points = points + 5;
+    if (points % 50 == 0) {
         return 1;
     }
     return 0;
 }
 
 int main() {
-    char action[20], name[256], due[20], number[20];
-    char now[20], today[11];
-    char message[100] = "";   /* stays empty when everything is fine */
-    int alarm[MAX];           /* alarm[i] = 1 when task i rings now   */
+    char action[20] = "";
+    char taskName[300] = "", taskDate[20] = "", taskTime[20] = "";
+    char today[11], now[6];
+    char message[100] = "";  /* stays empty when everything is fine */
+    int ring[100];           /* ring[i] = 1 when task i's alarm rings now */
+    int daily = 0, index = -1;
     int celebrate = 0;
-    int missed = 0;           /* how many tasks failed just now       */
-    int index;
+    int missed = 0;          /* how many tasks failed just now */
+    int i;
     FILE *fp;
+    time_t t;
 
-    /* 1. Current date and time, e.g. now = "2026-12-18T19:00",
-          today = "2026-12-18". */
-    time_t t = time(NULL);
-    strftime(now, sizeof(now), "%Y-%m-%dT%H:%M", localtime(&t));
-    strncpy(today, now, 10);
-    today[10] = '\0';
+    /* 1. Today's date and the time now, e.g. today = 2026-12-18, now = 19:00 */
+    t = time(NULL);
+    strftime(today, 11, "%Y-%m-%d", localtime(&t));
+    strftime(now, 6, "%H:%M", localtime(&t));
 
-    /* 2. Load the saved points and tasks (while loop).
-          One task per line:  done reminded daily failed due name
-          Example:            0 0 1 0 2026-12-18T19:00 Read Book   */
-    fp = fopen("todo_points.txt", "r");
+    /* 2. Load the saved data (while loop).
+          First line: the points. Then one task per line:
+              done reminded daily failed date time name
+          e.g.  0 0 1 0 2026-12-18 19:00 Read Book
+          (The numbers in %10s, %5s and %299[^\n] stop the text from
+          being longer than its array. %[^\n] reads up to the end of
+          the line, so a name can have spaces.) */
+    fp = fopen("todo_data.txt", "r");
     if (fp != NULL) {
         fscanf(fp, "%d", &points);
-        fclose(fp);
-    }
-
-    fp = fopen("todo_tasks.txt", "r");
-    if (fp != NULL) {
-        /* %255[^\n] reads the rest of the line, so names can have spaces */
-        while (count < MAX && fscanf(fp, "%d %d %d %d %19s %255[^\n]",
-                                     &tasks[count].done, &tasks[count].reminded,
-                                     &tasks[count].daily, &tasks[count].failed,
-                                     tasks[count].due, tasks[count].name) == 6) {
+        while (count < 100 &&
+               fscanf(fp, "%d %d %d %d %10s %5s %299[^\n]",
+                      &tasks[count].done, &tasks[count].reminded,
+                      &tasks[count].daily, &tasks[count].failed,
+                      tasks[count].date, tasks[count].time,
+                      tasks[count].name) == 7) {
             count++;
         }
         fclose(fp);
     }
 
     /* 3. Failed tasks: not done, and its day is already over.
-          Each one costs 3 points, only once. Points never go below 0. */
-    for (int i = 0; i < count; i++) {
+          Dates are written biggest part first (year-month-day), so
+          strcmp(date, today) < 0 means "the date is before today".
+          Each failed task costs 3 points, only once. */
+    for (i = 0; i < count; i++) {
         if (tasks[i].done == 0 && tasks[i].failed == 0 &&
-            strncmp(tasks[i].due, today, 10) < 0) {
+            strcmp(tasks[i].date, today) < 0) {
             tasks[i].failed = 1;
-            points = points - PENALTY;
+            points = points - 3;
             missed++;
         }
     }
     if (points < 0) {
-        points = 0;
+        points = 0;   /* points never go below 0 */
     }
 
-    /* 4. Daily routine: a daily task from an earlier day comes back today
-          (same time) and is pending again. */
-    for (int i = 0; i < count; i++) {
-        if (tasks[i].daily == 1 && strncmp(tasks[i].due, today, 10) < 0) {
-            strncpy(tasks[i].due, today, 10);   /* change only the date */
+    /* 4. Daily tasks from an earlier day come back today, pending again. */
+    for (i = 0; i < count; i++) {
+        if (tasks[i].daily == 1 && strcmp(tasks[i].date, today) < 0) {
+            strcpy(tasks[i].date, today);
             tasks[i].done = 0;
             tasks[i].reminded = 0;
             tasks[i].failed = 0;
         }
     }
 
-    /* 5. Do what the web page asked: add, complete, delete or list. */
-    readLine(action, sizeof(action));
+    /* 5. Read what the web page wants and do it. */
+    scanf("%19s", action);
 
     if (strcmp(action, "add") == 0) {
-        readLine(name, sizeof(name));
-        readLine(due, sizeof(due));
-        readLine(number, sizeof(number));   /* "1" = daily task */
+        scanf(" %299[^\n]", taskName);   /* the whole line, spaces too */
+        scanf("%19s", taskDate);
+        scanf("%19s", taskTime);
+        scanf("%d", &daily);
 
-        if (name[0] == '\0' || name[0] == ' ') {
-            strcpy(message, "Please enter a task name.");
-        } else if (strlen(due) != 16 || due[10] != 'T') {
+        if (strlen(taskDate) != 10 || strlen(taskTime) != 5) {
             strcpy(message, "Please choose a date and time.");
-        } else if (strncmp(due, today, 10) < 0) {
+        } else if (strcmp(taskDate, today) < 0) {
             strcpy(message, "Please choose today or a later date.");
-        } else if (count == MAX) {
+        } else if (count == 100) {
             strcpy(message, "The list is full (100 tasks).");
         } else {
-            addTask(name, due, strcmp(number, "1") == 0);
+            addTask(taskName, taskDate, taskTime, daily);
         }
-    } else if (strcmp(action, "complete") == 0 || strcmp(action, "delete") == 0) {
-        readLine(number, sizeof(number));   /* task number */
+    } else if (strcmp(action, "complete") == 0) {
+        scanf("%d", &index);
 
-        if (sscanf(number, "%d", &index) != 1 || index < 0 || index >= count) {
+        if (index < 0 || index >= count) {
             strcpy(message, "Task not found.");
-        } else if (strcmp(action, "delete") == 0) {
-            deleteTask(index);
         } else if (tasks[index].failed == 1) {
             strcpy(message, "Too late, this task was missed.");
         } else if (tasks[index].done == 0) {
             celebrate = completeTask(index);
         }
-    }
-    /* any other action ("list") only shows the list */
+    } else if (strcmp(action, "delete") == 0) {
+        scanf("%d", &index);
 
-    /* 6. Alarm: not done, not failed, not rung yet, and the time has come.
-          Times are text with the biggest unit first, so strcmp can
-          compare them: strcmp(now, due) >= 0 means "the time has come". */
-    for (int i = 0; i < count; i++) {
-        alarm[i] = 0;
+        if (index < 0 || index >= count) {
+            strcpy(message, "Task not found.");
+        } else {
+            deleteTask(index);
+        }
+    }
+    /* any other action ("list") only sends the list back */
+
+    /* 6. Alarm: a task for today that is not done, not failed, has not
+          rung yet, and its time has come. Times like 19:00 can also be
+          compared with strcmp: strcmp(now, time) >= 0 means "it is time". */
+    for (i = 0; i < count; i++) {
+        ring[i] = 0;
         if (tasks[i].done == 0 && tasks[i].failed == 0 &&
-            tasks[i].reminded == 0 && strcmp(now, tasks[i].due) >= 0) {
+            tasks[i].reminded == 0 && strcmp(tasks[i].date, today) == 0 &&
+            strcmp(now, tasks[i].time) >= 0) {
             tasks[i].reminded = 1;
-            alarm[i] = 1;
+            ring[i] = 1;
         }
     }
 
-    /* 7. Save the points and tasks (for loop). */
-    fp = fopen("todo_points.txt", "w");
+    /* 7. Save everything (for loop). */
+    fp = fopen("todo_data.txt", "w");
     if (fp != NULL) {
         fprintf(fp, "%d\n", points);
-        fclose(fp);
-    }
-
-    fp = fopen("todo_tasks.txt", "w");
-    if (fp != NULL) {
-        for (int i = 0; i < count; i++) {
-            fprintf(fp, "%d %d %d %d %s %s\n", tasks[i].done, tasks[i].reminded,
-                    tasks[i].daily, tasks[i].failed, tasks[i].due, tasks[i].name);
+        for (i = 0; i < count; i++) {
+            fprintf(fp, "%d %d %d %d %s %s %s\n",
+                    tasks[i].done, tasks[i].reminded, tasks[i].daily,
+                    tasks[i].failed, tasks[i].date, tasks[i].time,
+                    tasks[i].name);
         }
         fclose(fp);
     }
 
     /* 8. Answer for the web page (plain text):
-          line 1:  OK   or   ERROR message
-          line 2:  points goal penalty celebrate missed
-          then one line per task:  done reminded daily failed alarm due name */
+              line 1:  OK   or   ERROR message
+              line 2:  points celebrate missed
+              then one line per task:
+                  done reminded daily failed ring date time name */
     printf("Content-Type: text/plain\n");
     printf("Cache-Control: no-store\n\n");
 
-    if (message[0] == '\0') {
+    if (strcmp(message, "") == 0) {
         printf("OK\n");
     } else {
         printf("ERROR %s\n", message);
     }
-    printf("%d %d %d %d %d\n", points, GOAL, PENALTY, celebrate, missed);
-    for (int i = 0; i < count; i++) {
-        printf("%d %d %d %d %d %s %s\n", tasks[i].done, tasks[i].reminded,
-               tasks[i].daily, tasks[i].failed, alarm[i], tasks[i].due, tasks[i].name);
+    printf("%d %d %d\n", points, celebrate, missed);
+    for (i = 0; i < count; i++) {
+        printf("%d %d %d %d %d %s %s %s\n",
+               tasks[i].done, tasks[i].reminded, tasks[i].daily,
+               tasks[i].failed, ring[i], tasks[i].date, tasks[i].time,
+               tasks[i].name);
     }
     return 0;
 }

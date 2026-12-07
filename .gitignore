@@ -3,8 +3,7 @@
 *.o
 
 # data the program saves while running
-todo_tasks.txt
-todo_points.txt
+todo_data.txt
 add.txt
 
 # old project archive

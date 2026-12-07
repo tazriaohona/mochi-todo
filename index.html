@@ -790,28 +790,58 @@ function toast(msg) { const t = document.getElementById('toast'); t.textContent 
 function byDue(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; }
 
 /* ===================== talking to the C program ===================== */
+/* GitHub Pages has no Apache, so there the same todo.c is compiled to
+   WebAssembly (todo.js) and run once per request, like CGI does.
+   Its data file todo_data.txt is kept in the browser's localStorage. */
+let wasmBytes = null;
+async function runC(input) {
+  if (!wasmBytes) wasmBytes = await (await fetch('todo.wasm')).arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const bytes = new TextEncoder().encode(input), out = [];
+    let pos = 0;
+    createTodo({
+      wasmBinary: wasmBytes,
+      stdin: () => pos < bytes.length ? bytes[pos++] : null,
+      print: line => out.push(line),
+      printErr: () => {},
+      preRun: [m => { const saved = load('mochi.data'); if (saved !== null) m.FS.writeFile('todo_data.txt', saved); }],
+      postRun: [m => {
+        try { store('mochi.data', m.FS.readFile('todo_data.txt', { encoding: 'utf8' })); } catch (e) {}
+        const text = out.join('\n');
+        resolve(text.slice(text.indexOf('\n\n') + 2));   /* skip the CGI header lines */
+      }]
+    }).catch(reject);
+  });
+}
 /* The C program reads one value per line: the action first, then the values.
    It answers with plain text:
      line 1:  OK   or   ERROR message
-     line 2:  points goal penalty celebrate missed
-     then one line per task:  done reminded daily failed alarm due name */
+     line 2:  points celebrate missed
+     then one line per task:  done reminded daily failed ring date time name */
 async function api(action, params = {}) {
   const body = [action, ...Object.values(params)].join('\n') + '\n';
   try {
-    const res = await fetch(BACKEND, { method: 'POST', body, cache: 'no-store' });
-    const lines = (await res.text()).split('\n').map(l => l.replace(/\r$/, '')).filter(l => l !== '');
-    if (!res.ok || !/^(OK|ERROR)/.test(lines[0] || '')) throw new Error('not the C program');
-    const [p, g, pen, cel, mis] = lines[1].split(' ').map(Number);
+    let text;
+    if (typeof createTodo === 'function') {
+      text = await runC(body);              /* GitHub Pages: todo.c runs in the browser */
+    } else {
+      const res = await fetch(BACKEND, { method: 'POST', body, cache: 'no-store' });   /* XAMPP */
+      if (!res.ok) throw new Error('not the C program');
+      text = await res.text();
+    }
+    const lines = text.split('\n').map(l => l.replace(/\r$/, '')).filter(l => l !== '');
+    if (!/^(OK|ERROR)/.test(lines[0] || '')) throw new Error('not the C program');
+    const [p, cel, mis] = lines[1].split(' ').map(Number);
     const list = lines.slice(2).map((line, id) => {
       const f = line.split(' ');
-      return { id, done: +f[0], reminded: +f[1], daily: +f[2], failed: +f[3], alarm: +f[4], due: f[5], name: f.slice(6).join(' ') };
+      return { id, done: +f[0], reminded: +f[1], daily: +f[2], failed: +f[3], alarm: +f[4], due: `${f[5]}T${f[6]}`, name: f.slice(7).join(' ') };
     });
-    const data = { ok: lines[0] === 'OK', message: lines[0].slice(6), points: p, goal: g, penalty: pen,
+    const data = { ok: lines[0] === 'OK', message: lines[0].slice(6), points: p,
       celebrate: cel, missed: mis, alarms: list.filter(t => t.alarm).map(t => t.id), tasks: list };
     document.getElementById('banner').classList.remove('show');
     document.getElementById('sBackend').textContent = 'connected';
     const before = points;
-    tasks = data.tasks; points = data.points; goal = data.goal; penalty = data.penalty || 3;
+    tasks = data.tasks; points = data.points;
     if (!data.ok) toast(data.message);
     else if (data.missed > 0) toast(`Missed ${data.missed} task${data.missed === 1 ? '' : 's'}: -${data.missed * penalty} points`);
     render();
@@ -962,7 +992,7 @@ async function saveTask() {
   const name = document.getElementById('fName').value.trim();
   const date = document.getElementById('fDate').value, time = document.getElementById('fTime').value;
   if (!name) { say(document.getElementById('aSay'), 'Meow? Type a task name!'); return; }
-  const data = await api('add', { name, due: `${date}T${time}`, daily: document.getElementById('fDaily').checked ? 1 : 0 });
+  const data = await api('add', { name, date, time, daily: document.getElementById('fDaily').checked ? 1 : 0 });
   if (data && data.ok) {
     selected = date;
     say(document.getElementById('aSay'), "Got it! I'll remind you <span class='heart'>&#9829;</span>", 1200);

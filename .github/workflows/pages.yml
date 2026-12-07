@@ -1,0 +1,113 @@
+name: Test and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile todo.c with gcc
+        run: gcc -Wall -Wextra -o todo todo.c
+
+      - name: Test todo.c
+        run: |
+          set -e
+          mkdir ci && cd ci
+          TODAY=$(date +%F)
+          YESTERDAY=$(date -d yesterday +%F)
+          check() { if echo "$out" | grep -qx -- "$1"; then echo "ok: $1"; else echo "FAILED: expected line '$1' in:"; echo "$out"; exit 1; fi; }
+
+          echo "--- add a task (name with spaces)"
+          out=$(printf 'add\nRead Book Twice\n%s\n23:59\n1\n' "$TODAY" | ../todo)
+          check "OK"
+          check "0 0 0"
+          check "0 0 1 0 0 $TODAY 23:59 Read Book Twice"
+
+          echo "--- complete it: +5 points"
+          out=$(printf 'complete\n0\n' | ../todo)
+          check "5 0 0"
+          check "1 0 1 0 0 $TODAY 23:59 Read Book Twice"
+
+          echo "--- a date in the past is refused"
+          out=$(printf 'add\nOld task\n%s\n10:00\n0\n' "$YESTERDAY" | ../todo)
+          check "ERROR Please choose today or a later date."
+
+          echo "--- unknown task number"
+          out=$(printf 'complete\n7\n' | ../todo)
+          check "ERROR Task not found."
+
+          echo "--- failed task: -3 points, only once, cannot be completed"
+          printf '10\n0 0 0 0 %s 08:00 Gym\n' "$YESTERDAY" > todo_data.txt
+          out=$(printf 'list\n' | ../todo)
+          check "7 0 1"
+          check "0 0 0 1 0 $YESTERDAY 08:00 Gym"
+          out=$(printf 'list\n' | ../todo)
+          check "7 0 0"
+          out=$(printf 'complete\n0\n' | ../todo)
+          check "ERROR Too late, this task was missed."
+
+          echo "--- missed daily task: -3, points stay at 0 or more, comes back today"
+          printf '2\n0 1 1 0 %s 08:00 Walk\n' "$YESTERDAY" > todo_data.txt
+          out=$(printf 'list\n' | ../todo)
+          check "0 0 1"
+          if ! echo "$out" | grep -qE "^0 [01] 1 0 [01] $TODAY 08:00 Walk$"; then echo "FAILED: daily task not moved to today"; echo "$out"; exit 1; fi
+
+          echo "--- alarm rings once when its time has come"
+          printf '0\n0 0 0 0 %s 00:00 Wake up\n' "$TODAY" > todo_data.txt
+          out=$(printf 'list\n' | ../todo)
+          check "0 1 0 0 1 $TODAY 00:00 Wake up"
+          out=$(printf 'list\n' | ../todo)
+          check "0 1 0 0 0 $TODAY 00:00 Wake up"
+
+          echo "--- celebration at 50 points"
+          printf '45\n0 0 0 0 %s 23:59 Last one\n' "$TODAY" > todo_data.txt
+          out=$(printf 'complete\n0\n' | ../todo)
+          check "50 1 0"
+
+          echo "--- delete"
+          out=$(printf 'delete\n0\n' | ../todo)
+          check "50 0 0"
+          if [ "$(echo "$out" | wc -l)" -ne 5 ]; then echo "FAILED: task not deleted"; echo "$out"; exit 1; fi
+          echo "All C tests passed."
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+
+      - name: Compile todo.c to WebAssembly for the browser
+        run: |
+          mkdir site
+          emcc todo.c -O2 -o site/todo.js -sMODULARIZE=1 -sEXPORT_NAME=createTodo \
+            -sFORCE_FILESYSTEM=1 -sEXPORTED_RUNTIME_METHODS=FS -sENVIRONMENT=web
+          cp index.html preview.png site/
+          sed -i '0,/<script>/s//<script src="todo.js"><\/script>\n<script>/' site/index.html
+          grep -c 'src="todo.js"' site/index.html
+          ls -la site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
