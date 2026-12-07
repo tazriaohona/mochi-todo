@@ -13,7 +13,9 @@ screens, plays the alarm sound and animates Mochi the cat.
 1. [Features](#features)
 2. [The screens](#the-screens)
 3. [How to run it](#how-to-run-it)
-4. [How it works](#how-it-works)
+4. [How it works](#how-it-works): [system design](#system-design),
+   [how a task is added](#how-a-task-is-added),
+   [how points are counted](#how-points-are-counted)
 5. [Project files](#project-files)
 6. [Questions and answers](#questions-and-answers)
 7. [Limits and ideas for later](#limits-and-ideas-for-later)
@@ -94,21 +96,34 @@ echo list | todo.exe
 
 ## How it works
 
-### The big picture
+### System design
 
+**On your computer (XAMPP):**
+
+```mermaid
+flowchart LR
+    U(["User"]) <--> P["index.html<br/>in the browser<br/>screens, Mochi, sound"]
+    P <-- "lines of text /<br/>plain text answer" --> A["Apache<br/>web server<br/>CGI"]
+    A <-- "input (stdin) /<br/>output (printf)" --> C["todo.exe<br/>compiled from<br/>todo.c"]
+    C <-- "load at the start /<br/>save at the end" --> F[("todo_data.txt<br/>points + tasks")]
 ```
- index.html                  Apache (CGI)                todo.exe                 todo_data.txt
- (screens, Mochi)  ──lines──▶ starts the program ──stdin──▶ reads with scanf
-                                                          loads ◀──────────────── saved tasks
-                                                          does the action
-                                                          saves ─────────────────▶ saved tasks
-                   ◀──text─── sends it back      ◀─stdout── prints with printf
+
+**Online (GitHub Pages):** there is no Apache, so GitHub Actions compiles the
+same `todo.c` to WebAssembly and it runs inside the browser.
+
+```mermaid
+flowchart LR
+    G["GitHub Actions<br/>1: test todo.c with gcc<br/>2: build todo.wasm<br/>3: publish"] --> S["GitHub Pages"]
+    S -- "downloads<br/>index.html + todo.wasm" --> P
+    subgraph B["Your browser"]
+        P["index.html"] <-- "lines of text /<br/>printed answer" --> W["todo.wasm<br/>same todo.c"]
+        W <-- "load / save" --> L[("browser storage<br/>todo_data.txt")]
+    end
 ```
 
 For every click (and every 5 seconds, to check alarms), the page sends a few
-lines of text. Apache starts `todo.exe`, gives it those lines as input, and
-sends back whatever the program prints. The program starts fresh each time,
-so it loads its data at the start and saves it at the end.
+lines of text and the C program runs once from the start: it loads its data,
+does the action, saves, and prints the answer.
 
 ### What the page sends
 
@@ -120,6 +135,87 @@ The action first, then its values, one per line:
 | complete | `complete`, task number |
 | delete | `delete`, task number |
 | list | `list` |
+
+### How a task is added
+
+What happens, in order, when you press **Save** on the Add Task screen:
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant P as index.html
+    participant A as Apache (CGI)
+    participant C as todo.exe
+    participant F as todo_data.txt
+    U->>P: types Read Book, picks a date and time, presses Save
+    P->>A: add / Read Book / 2026-12-18 / 19:00 / 0
+    A->>C: starts todo.exe, the lines go to its input
+    C->>F: load points and tasks (step 2)
+    C->>C: check the date and time, then addTask() (step 5)
+    C->>F: save points and tasks (step 7)
+    C-->>A: prints OK, the points and one line per task (step 8)
+    A-->>P: plain text answer
+    P-->>U: the task appears and Mochi says Got it!
+```
+
+The checks inside the C program (step 5):
+
+```mermaid
+flowchart TD
+    S(["action is add"]) --> R["scanf reads the name, date, time and daily"]
+    R --> Q1{"date has 10 characters<br/>and time has 5?"}
+    Q1 -- No --> E1["ERROR Please choose a date and time."]
+    Q1 -- Yes --> Q2{"date is before today?"}
+    Q2 -- Yes --> E2["ERROR Please choose today or a later date."]
+    Q2 -- No --> Q3{"count is 100?"}
+    Q3 -- Yes --> E3["ERROR The list is full (100 tasks)."]
+    Q3 -- No --> ADD["addTask()<br/>copy name, date, time, daily into tasks[count]<br/>done = 0, reminded = 0, failed = 0<br/>count = count + 1"]
+    ADD --> SAVE["save todo_data.txt"]
+    E1 --> SAVE
+    E2 --> SAVE
+    E3 --> SAVE
+    SAVE --> OUT["print OK or the ERROR, then the whole list"]
+```
+
+### How points are counted
+
+Points change in two places: step 3 (failed tasks, checked on every run) and
+step 5 (completing a task).
+
+```mermaid
+flowchart TD
+    START(["todo.exe runs"]) --> LOOP["step 3: look at every task"]
+    LOOP --> F1{"not done, not failed<br/>and its date is before today?"}
+    F1 -- Yes --> F2["failed = 1<br/>points = points - 3<br/>missed = missed + 1"]
+    F1 -- No --> Z0{"points below 0?"}
+    F2 --> Z0
+    Z0 -- Yes --> Z1["points = 0"]
+    Z0 -- No --> ACT{"step 5: action is complete?"}
+    Z1 --> ACT
+    ACT -- No --> END
+    ACT -- Yes --> N{"task number is valid?"}
+    N -- No --> NE["ERROR Task not found."] --> END
+    N -- Yes --> T1{"task has failed?"}
+    T1 -- Yes --> TE["ERROR Too late, this task was missed."] --> END
+    T1 -- No --> T2{"task is already done?"}
+    T2 -- Yes --> END
+    T2 -- No --> DONE["completeTask()<br/>done = 1<br/>points = points + 5"]
+    DONE --> G{"points is a multiple of 50?<br/>points % 50 == 0"}
+    G -- Yes --> CEL["celebrate = 1<br/>the page shows the celebration"]
+    G -- No --> END
+    CEL --> END["step 7: save the points<br/>step 8: print points, celebrate, missed"]
+```
+
+| Event | Points | Where in `todo.c` |
+| --- | --- | --- |
+| A task is completed | + 5 | `completeTask()` |
+| A task's day ends and it is not done | - 3 (only once per task) | Step 3 |
+| Points would go below 0 | set back to 0 | Step 3 |
+| Points reach 50, 100, 150 ... | celebration | `completeTask()` returns 1 |
+
+**Example:** you have 45 points. You complete a task: 45 + 5 = **50**, and the
+celebration shows. The next day one task from yesterday was not done:
+50 - 3 = **47**, and the page shows "Missed 1 task: -3 points".
 
 ### The 8 steps in `main()`
 
@@ -168,7 +264,7 @@ The first line is the points, then one task per line
 ### Online version (GitHub Pages)
 
 GitHub Pages can only host files; it cannot run a program the way Apache
-does. So on every push, GitHub Actions:
+does (see the second system design diagram). So on every push, GitHub Actions:
 
 1. compiles `todo.c` with gcc and runs tests on it (add, complete, failed
    task, daily task, alarm, celebration, delete);
