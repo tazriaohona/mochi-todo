@@ -1,47 +1,58 @@
 # Mochi To-Do List and Alarm Reminder System
 
-A beginner C programming project with a web interface. The task logic is
-written in C. The web page (HTML, CSS, JavaScript) only shows the screens,
-plays the alarm sound and animates Mochi the cat.
+A beginner C programming project with a web interface. All task logic
+(tasks, alarms, points, saving) is written in C. The web page only shows the
+screens, plays the alarm sound and animates Mochi the cat.
 
 **Try it online:** <https://tazriaohona.github.io/mochi-todo/>
 
 ![The nine screens of Mochi To-Do](preview.png)
 
+## Contents
+
+1. [Features](#features)
+2. [The screens](#the-screens)
+3. [How to run it](#how-to-run-it)
+4. [How it works](#how-it-works)
+5. [Project files](#project-files)
+6. [Questions and answers](#questions-and-answers)
+7. [Limits and ideas for later](#limits-and-ideas-for-later)
+
 ## Features
 
-- Add, complete and delete tasks, with a date and an alarm time
-- Alarm that rings with the task name when the time comes
-- Daily routine tasks that come back every day
-- Points: **+5** for every completed task, **-3** for every failed task
-  (a task that is still not done when its day is over)
-- A celebration every time the points reach 50, 100, 150 ...
-- Calendar, notes with search, and notifications
-- Mochi the cat bounces, blinks, tilts its head, talks and cheers you on,
-  and droops its ears when a task is missed
-- Animations: a ringing alarm bell with a swinging clapper and sound waves,
-  floating +5 / -3 points, numbers that count up, a shining points bar and
-  confetti on the celebration screen
-
-## Files
-
-| File | What it is |
+| Feature | What it does |
 | --- | --- |
-| `todo.c` | C backend: tasks, points, daily routine, alarm check, file storage |
-| `index.html` | Web interface: 9 screens and Mochi |
-| `preview.png` | Screenshot of all screens |
-| `.github/workflows/pages.yml` | Tests `todo.c` and puts the app on GitHub Pages |
+| Tasks | Add, complete and delete tasks, each with a date and an alarm time |
+| Alarm | Rings with the task name when its time comes |
+| Daily routine | Daily tasks come back every day |
+| Points | **+5** for a completed task, **-3** for a failed task (not done when its day is over) |
+| Celebration | Every time the points reach 50, 100, 150 ... |
+| Calendar, notes, notifications | See tasks by day, search them, and see what is coming up or was missed |
+| Mochi the cat | Bounces, blinks, tilts its head, talks, cheers you on, and droops its ears when a task is missed |
+| Animations | Ringing bell with a swinging clapper, floating +5 / -3, counting numbers, shining points bar, confetti |
 
-The C program saves everything in one text file, `todo_data.txt`, next to itself.
-The first line is the points, then one task per line
-(`done reminded daily failed date time name`):
+## The screens
 
-```
-47
-0 0 1 0 2026-12-18 19:00 Read Book
-```
+| # | Screen | What it does |
+| --- | --- | --- |
+| 1 | Welcome | Get Started, or Login to tell Mochi your name |
+| 2 | Home | Greeting, today's overview, buttons for Calendar / Notes / Routine |
+| 3 | Calendar | Month view; days with tasks are bold with a dot |
+| 4 | Add Task | Date, task name, alarm time, Daily Reminder |
+| 5 | Notes | All tasks with search; tap a task to mark it done or delete it |
+| 6 | Notifications | Upcoming tasks, alarms that rang, missed and completed tasks |
+| 7 | Alarm | Rings with the task name; OK closes it |
+| 8 | My Routine | Daily tasks, today's points, total points bar |
+| 9 | Celebration | Shown every time the points reach a multiple of 50 |
 
-## How to run (Windows + XAMPP)
+## How to run it
+
+### Option 1: online
+
+Open <https://tazriaohona.github.io/mochi-todo/>. Nothing to install. Your
+tasks are saved in your own browser.
+
+### Option 2: on your computer (Windows + XAMPP)
 
 You need GCC (for example MinGW), XAMPP and a web browser.
 
@@ -56,14 +67,13 @@ You need GCC (for example MinGW), XAMPP and a web browser.
 6. Press **Get Started**. Turn on **Alarm sound** in Settings (browsers only
    allow sound after you click something).
 7. Open the Calendar, press **+**, choose the alarm time "(in 1 min)", save
-   and wait. The page asks the C program every 5 seconds whether an alarm is
-   due, so the alarm appears within about 5 seconds of the chosen minute.
+   and wait. The alarm appears within about 5 seconds of the chosen minute.
 
-If the page shows "Can't reach the C backend", Apache is not running, or
+If the page shows "Can't reach the C backend", then Apache is not running,
 `todo.exe` is not in `C:\xampp\cgi-bin\`, or the page was opened as a file
 instead of through `http://localhost/todo/`.
 
-### Testing the C program without a browser
+### Option 3: test the C program without a browser
 
 Make a text file `add.txt` with these five lines (use today's date or a later one):
 
@@ -75,68 +85,56 @@ Read Book
 0
 ```
 
-and run, in Command Prompt inside `cgi-bin`:
+Then, in Command Prompt inside `cgi-bin`:
 
 ```
 todo.exe < add.txt
 echo list | todo.exe
 ```
 
-## How it runs on GitHub Pages
+## How it works
 
-GitHub Pages can only host files; it cannot run a C program the way Apache
-does. So on every push, GitHub Actions:
+### The big picture
 
-1. compiles `todo.c` with gcc and runs tests on it (add, complete, failed
-   task, daily task, alarm, celebration, delete),
-2. compiles the same `todo.c` to WebAssembly with Emscripten, so the browser
-   can run it,
-3. puts the page online.
+```
+ index.html                  Apache (CGI)                todo.exe                 todo_data.txt
+ (screens, Mochi)  ──lines──▶ starts the program ──stdin──▶ reads with scanf
+                                                          loads ◀──────────────── saved tasks
+                                                          does the action
+                                                          saves ─────────────────▶ saved tasks
+                   ◀──text─── sends it back      ◀─stdout── prints with printf
+```
 
-The page then runs the C program once for every request, just like Apache
-does, and keeps `todo_data.txt` in the browser's storage. Your tasks stay in
-your own browser.
+For every click (and every 5 seconds, to check alarms), the page sends a few
+lines of text. Apache starts `todo.exe`, gives it those lines as input, and
+sends back whatever the program prints. The program starts fresh each time,
+so it loads its data at the start and saves it at the end.
 
-## The screens
+### What the page sends
 
-| # | Screen | What it does |
+The action first, then its values, one per line:
+
+| Action | Lines sent |
+| --- | --- |
+| add | `add`, task name, date (`2026-12-18`), time (`19:00`), daily (`1` or `0`) |
+| complete | `complete`, task number |
+| delete | `delete`, task number |
+| list | `list` |
+
+### The 8 steps in `main()`
+
+| Step | What happens | C used |
 | --- | --- | --- |
-| 1 | Welcome | Get Started, or Login to tell Mochi your name |
-| 2 | Home | greeting, today's overview, Calendar / Notes / Routine |
-| 3 | Calendar | month view; days with tasks are bold with a dot |
-| 4 | Add Task | date, task, alarm time, Daily Reminder |
-| 5 | Notes | all tasks; search; tap a task to mark it done or delete it |
-| 6 | Notifications | upcoming tasks, alarms that rang, missed and completed tasks |
-| 7 | Alarm | rings with the task name; OK closes it |
-| 8 | My Routine | daily tasks, today's points, total points bar |
-| 9 | Celebration | every time the points reach a multiple of 50 |
+| 1 | Get today's date and the time now | `time`, `localtime`, `strftime` |
+| 2 | Load the points and tasks from `todo_data.txt` | `fopen`, `fscanf`, while loop |
+| 3 | Failed tasks: not done and the day is over → `failed = 1`, points - 3 | for loop, if, `strcmp` |
+| 4 | Daily tasks from an earlier day move to today, pending again | for loop, if, `strcpy` |
+| 5 | Read the action and do it (add / complete / delete / list) | `scanf`, if / else if, functions |
+| 6 | Alarm check: which tasks ring now | for loop, if, `strcmp` |
+| 7 | Save the points and tasks | `fopen`, `fprintf`, for loop |
+| 8 | Print the answer for the web page | `printf`, for loop |
 
-## How the C program works
-
-The web page sends a few lines of text to `/cgi-bin/todo.exe`, for example:
-
-```
-add
-Read Book
-2026-12-18
-19:00
-0
-```
-
-Apache starts `todo.exe` and gives it these lines as its input (stdin), so the
-program reads them with `scanf`, just like reading from the keyboard.
-Everything happens in `main()`, step by step:
-
-1. gets the current date and time (`time`, `strftime`)
-2. loads the points and tasks from `todo_data.txt` (while loop)
-3. failed tasks: not done and the day is over → `failed = 1`, points - 3 (for loop, if)
-4. daily tasks from an earlier day → moved to today (for loop, if)
-5. reads the action and does it: add, complete, delete or list (if / else if)
-6. alarm check for every task (for loop, if)
-7. saves the points and tasks (for loop)
-8. prints the answer for the web page (for loop)
-
-The answer is plain text:
+### What the program prints
 
 ```
 OK                                     (or: ERROR Task not found.)
@@ -145,69 +143,116 @@ OK                                     (or: ERROR Task not found.)
                                        done reminded daily failed ring date time name
 ```
 
-Main parts of `todo.c`:
+### The saved file `todo_data.txt`
+
+The first line is the points, then one task per line
+(`done reminded daily failed date time name`):
+
+```
+47
+0 0 1 0 2026-12-18 19:00 Read Book
+```
+
+### Main parts of `todo.c`
 
 | Part | What it does |
 | --- | --- |
-| `struct Task` | name, date, time, done, reminded, daily, failed |
-| `tasks[100]` | array of up to 100 tasks; `count` = how many |
-| `addTask()` | copies the new task into `tasks[count]`, `count++` |
-| `deleteTask()` | shifts every later task one place left, `count--` |
+| `struct Task` | One task: name, date, time, done, reminded, daily, failed |
+| `tasks[100]` | Array of up to 100 tasks; `count` = how many are used |
+| `points` | The reward points |
+| `addTask()` | Copies the new task into `tasks[count]`, then `count++` |
+| `deleteTask()` | Moves every later task one place left, then `count--` |
 | `completeTask()` | `done = 1`, points + 5; returns 1 at 50, 100, ... |
-| `main()` | all the steps above |
+| `main()` | The 8 steps above |
 
-Dates (`2026-12-18`) and times (`19:00`) are stored as text with the biggest
-part first, so `strcmp()` can compare them directly:
-`strcmp(date, today) < 0` means "the date is before today" and
-`strcmp(now, time) >= 0` means "it is time".
+### Online version (GitHub Pages)
+
+GitHub Pages can only host files; it cannot run a program the way Apache
+does. So on every push, GitHub Actions:
+
+1. compiles `todo.c` with gcc and runs tests on it (add, complete, failed
+   task, daily task, alarm, celebration, delete);
+2. compiles the same `todo.c` to WebAssembly with Emscripten, so a browser
+   can run it;
+3. puts the page online.
+
+The online page runs the C program once per request, just like Apache, and
+keeps `todo_data.txt` in the browser's storage.
+
+## Project files
+
+| File | What it is |
+| --- | --- |
+| `todo.c` | The C program: tasks, points, daily routine, alarm check, saving |
+| `index.html` | The web page: 9 screens, Mochi, sounds and animations |
+| `preview.png` | Picture of all the screens |
+| `.github/workflows/pages.yml` | Tests `todo.c` and puts the app on GitHub Pages |
+| `todo_data.txt` | Created by the program when it first saves (not in the repository) |
 
 ## Questions and answers
 
-**Why a structure?** One task has different kinds of data (text and numbers);
-a struct keeps them together.
+### C basics
 
-**Why an array?** To store many tasks; `tasks[i]` is task number i.
+| Question | Answer | Where in `todo.c` |
+| --- | --- | --- |
+| What is a structure and why use one? | A structure groups different kinds of data under one name. One task has text (name, date, time) and numbers (done, reminded, daily, failed), so `struct Task` keeps them together. | `struct Task` at the top |
+| Why an array of structures? | To store many tasks. `tasks[i]` is task number i, and `count` says how many places are used. | `struct Task tasks[100];` |
+| Why are `tasks`, `count` and `points` global? | `main()` and all three functions use them, so they do not have to be passed around. | Below `struct Task` |
+| Where is a for loop used? | Failed tasks, daily tasks, alarm check, saving, printing (steps 3, 4, 6, 7, 8) and shifting tasks in `deleteTask()`. | Steps 3, 4, 6, 7, 8 |
+| Where is a while loop used? | Loading the file: it keeps reading while `fscanf` finds a full task (7 values) and there is room in the array. | Step 2 |
+| Where is if / else if used? | Choosing the action (add, complete, delete) and checking the input: wrong date or time, date in the past, full list, unknown task, missed task. | Steps 3 to 6 |
+| Which functions are there and why? | `addTask()`, `deleteTask()` and `completeTask()`. Each does one job, so it is easy to read and explain. The rest is in `main()` as numbered steps. | Above `main()` |
+| What does `void` mean? | The function does its job but returns nothing, like `addTask()` and `deleteTask()`. | `void addTask(...)` |
+| Why does `completeTask()` return an `int`? | It returns 1 when the points reach 50, 100, 150 ... (time to celebrate), otherwise 0. | `completeTask()` |
+| What does `%` do in `points % 50 == 0`? | `%` gives the remainder. A remainder of 0 means the points are a multiple of 50. | `completeTask()` |
+| How is text stored in C? | As an array of characters, for example `char name[300]`. 300 leaves room for long names and letters from other languages. | `struct Task` |
+| Which string functions are used? | `strcpy` copies text, `strcmp` compares text, `strlen` counts characters. | Steps 3 to 6 |
+| What does `strcmp` return? | A number below 0 if the first text comes first, 0 if they are equal, above 0 if it comes after. | Steps 3, 4, 6 |
+| Why can `strcmp` compare dates and times? | They are written with the biggest part first (`2026-12-18`, `19:00`), so text order is the same as time order. | Steps 3, 4, 6 |
+| What does `scanf(" %299[^\n]", taskName)` do? | Reads a whole line, spaces included. The space at the start skips the Enter left from before, and 299 stops the name from being longer than the array. | Step 5 |
+| What is `FILE *fp`? | A pointer to an open file. `fopen` gives `NULL` when the file cannot be opened, for example on the very first run. | Steps 2 and 7 |
+| What do `"r"` and `"w"` mean in `fopen`? | `"r"` opens a file to read it. `"w"` creates the file, or empties it, to write it again. | Steps 2 and 7 |
+| What does `fscanf` return? | How many values it read. When it is not 7, the file has ended, so the loop stops. | Step 2 |
+| How does the program get the current time? | `time(NULL)` gives the current time, `localtime` turns it into the local date and clock, and `strftime` writes it as text like `2026-12-18` and `19:00`. | Step 1 |
 
-**Where is a for loop?** Failed tasks, daily tasks, alarm check, saving,
-deleting (shifting), printing the list.
+### How the program works
 
-**Where is a while loop?** Loading the saved file, one task per line.
+| Question | Answer | Where in `todo.c` |
+| --- | --- | --- |
+| How is a task added? | The date and time are checked (right length, not before today, list not full). Then `addTask()` copies the task into `tasks[count]` and adds 1 to `count`. | Step 5, `addTask()` |
+| How does delete work? | Every task after the deleted one moves one place left, then `count` goes down by 1. Deleting B from A, B, C gives A, C. | `deleteTask()` |
+| How does completing a task work? | `done` becomes 1 and 5 points are added, but only if the task is not already done and has not failed. | Step 5, `completeTask()` |
+| How does the alarm work? | A task rings when it is for today, not done, not failed, has not rung yet, and the time now is the same as or later than its time. Then `reminded = 1`, so it rings only once. | Step 6 |
+| What is a failed task? | A task that is still not done when its day is over. It gets `failed = 1` and costs 3 points, only once. | Step 3 |
+| Why can a failed task not be completed later? | Otherwise you could miss a task and still get its 5 points back. | Step 5 |
+| Why do points never go below 0? | Negative points would be confusing, so after the penalty the program sets them back to 0. | Step 3 |
+| How do daily tasks work? | A daily task from an earlier day gets today's date and becomes pending again, with the same alarm time. | Step 4 |
+| Why does step 3 come before step 4? | So a daily task that was missed yesterday is first counted as failed (-3), and only then moved to today. | Steps 3 and 4 |
+| Why can you not add a task for a past day? | It would fail at once and cost 3 points. | Step 5 |
+| How do tasks stay after the page is closed? | They are written to `todo_data.txt` and read back at the start of every run. | Steps 2 and 7 |
+| What happens on the very first run? | There is no file yet, so `fopen` gives `NULL` and the list starts empty. The file is created when the program saves. | Step 2 |
+| How many tasks can be stored? | 100, the size of the array. When it is full, the program answers "The list is full". | Step 5 |
+| Why is the task number checked? | A wrong number would read outside the array. Numbers below 0 or not below `count` get "Task not found". | Step 5 |
 
-**Where is if-else?** Choosing the action (add / complete / delete) and
-checking the input (wrong date, date in the past, full list, unknown task).
+### The web part
 
-**Why functions?** Jobs we explain on their own (add, delete, complete) are
-separate and easy to read. The rest stays in `main()` in numbered steps.
+| Question | Answer |
+| --- | --- |
+| How does the HTML page talk to the C program? | JavaScript sends lines of text. Apache runs `todo.exe` with those lines as its input, and sends back what the program prints. This is called CGI. |
+| What is CGI? | A simple way for a web server to run a program: one run per request, the request goes to the program's input, and the program's output goes back to the browser. |
+| Why does the program print `Content-Type` first? | CGI needs a header that says what kind of answer follows. The empty line after it ends the header. |
+| Why plain text and not JSON? | Plain text is easy to print with `printf`: one line for the result, one for the points, one per task. |
+| Why does the page ask every 5 seconds? | The C program only runs when asked, so it cannot call the page by itself. The page asks every 5 seconds, and the C program says which alarms ring. |
+| Why is JavaScript needed? | To send requests, show the screens, play the alarm sound and animate Mochi. The task logic is in C. |
+| Is the login real? | No. It only remembers your name in the browser so Mochi can greet you. |
+| How does it work on GitHub Pages without Apache? | The same `todo.c` is compiled to WebAssembly, which browsers can run. The page runs it once per request, like CGI, and keeps the data file in the browser's storage. |
+| Where are my tasks saved online? | In your own browser. Other people cannot see them, and clearing the browser data deletes them. |
 
-**How does delete work?** Every task after the deleted one moves one place
-left, then `count` goes down by one.
+## Limits and ideas for later
 
-**How does the alarm work?** It compares today's date and the current time
-(`time` + `strftime`) with each task's date and time. `reminded = 1` makes sure each alarm rings only once.
-
-**How do tasks stay after closing?** They are written to `todo_data.txt` and
-read back at the start of every request.
-
-**How does HTML talk to C?** Through CGI: JavaScript sends lines of text,
-Apache runs `todo.exe` with those lines as its input, and sends back what the
-program prints.
-
-**Why JavaScript?** To send requests, update the screens, play the alarm sound
-and animate Mochi.
-
-**How are points given?** Completing a task adds 5 (not again if it is
-already done). When the total is a multiple of 50, `completeTask()` returns 1
-and the page shows the celebration.
-
-**What is a failed task?** A task that is still not done when its day is over
-(the date is before today). Step 3 of `main()` sets `failed = 1` and takes away
-3 points, only once per task. Points never go below 0. A failed task cannot be
-completed any more. A daily task that failed comes back the next day as a new,
-pending task.
-
-## Limits (on purpose, to keep the project simple)
-
-- One user on one computer, at most 100 tasks, a text file instead of a database.
-- The page must stay open for alarms; sound must be allowed once.
-- A daily task is checked when the app is next used. If the app is not used
-  for several days, a missed daily task costs 3 points only once.
+| Limit (to keep the project simple) | Idea for later |
+| --- | --- |
+| One user, at most 100 tasks, a text file instead of a database | A database and user accounts |
+| The page must stay open for alarms, and sound must be allowed once | Browser notifications that work in the background |
+| Tasks cannot be edited, only deleted and added again | An Edit button |
+| If the app is not used for several days, a missed daily task costs 3 points only once | Count one penalty for every missed day |
