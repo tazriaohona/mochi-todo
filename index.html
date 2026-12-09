@@ -791,8 +791,7 @@ function byDue(a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; }
 
 /* ===================== talking to the C program ===================== */
 /* GitHub Pages has no Apache, so there the same todo.c is compiled to
-   WebAssembly (todo.js) and run once per request, like CGI does.
-   Its data file todo_data.txt is kept in the browser's localStorage. */
+   WebAssembly (todo.js) and run once per request, like CGI does. */
 let wasmBytes = null;
 async function runC(input) {
   if (!wasmBytes) wasmBytes = await (await fetch('todo.wasm')).arrayBuffer();
@@ -804,22 +803,31 @@ async function runC(input) {
       stdin: () => pos < bytes.length ? bytes[pos++] : null,
       print: line => out.push(line),
       printErr: () => {},
-      preRun: [m => { const saved = load('mochi.data'); if (saved !== null) m.FS.writeFile('todo_data.txt', saved); }],
-      postRun: [m => {
-        try { store('mochi.data', m.FS.readFile('todo_data.txt', { encoding: 'utf8' })); } catch (e) {}
+      postRun: [() => {
         const text = out.join('\n');
         resolve(text.slice(text.indexOf('\n\n') + 2));   /* skip the CGI header lines */
       }]
     }).catch(reject);
   });
 }
-/* The C program reads one value per line: the action first, then the values.
+/* The C program has no file of its own: the page keeps the points and tasks
+   in the browser (localStorage 'mochi.data': the points on the first line,
+   then one task per line: done reminded daily failed date time name).
+   The C program reads one value per line:
+     today's date, the time now,
+     the saved points and how many tasks, the saved tasks,
+     the action, then its values.
    It answers with plain text:
      line 1:  OK   or   ERROR message
      line 2:  points celebrate missed
      then one line per task:  done reminded daily failed ring date time name */
+function savedLines() {
+  return (load('mochi.data') || '').split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.trim() !== '');
+}
 async function api(action, params = {}) {
-  const body = [action, ...Object.values(params)].join('\n') + '\n';
+  const now = nowStr(), saved = savedLines(), savedTasks = saved.slice(1);   /* now = 2026-12-18T19:00 */
+  const body = [now.slice(0, 10), now.slice(11), `${parseInt(saved[0], 10) || 0} ${savedTasks.length}`,
+    ...savedTasks, action, ...Object.values(params)].join('\n') + '\n';
   try {
     let text;
     if (typeof createTodo === 'function') {
@@ -838,6 +846,8 @@ async function api(action, params = {}) {
     });
     const data = { ok: lines[0] === 'OK', message: lines[0].slice(6), points: p,
       celebrate: cel, missed: mis, alarms: list.filter(t => t.alarm).map(t => t.id), tasks: list };
+    /* keep the points and tasks for next time (every task line without its ring value) */
+    store('mochi.data', [p, ...lines.slice(2).map(line => { const f = line.split(' '); return [...f.slice(0, 4), ...f.slice(5)].join(' '); })].join('\n') + '\n');
     document.getElementById('banner').classList.remove('show');
     document.getElementById('sBackend').textContent = 'connected';
     const before = points;

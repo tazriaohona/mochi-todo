@@ -1,14 +1,20 @@
 /*
  * Mochi To-Do List and Alarm Reminder System  (the C part)
  *
- * The web page sends a few lines of text, for example:
- *     add
- *     Read Book
+ * The web page sends a few lines of text and the program reads them with
+ * scanf. For example, adding "Read Book" when one task is already saved:
+ *     2026-12-18                          today's date
+ *     18:30                               the time now
+ *     5 1                                 saved points, number of tasks
+ *     0 0 1 0 2026-12-18 08:00 Walk       the saved tasks, one per line
+ *     add                                 the action
+ *     Read Book                           the action's values
  *     2026-12-18
  *     19:00
  *     0
- * The program reads them with scanf, changes the task list, saves it to
- * a text file and prints the list back for the web page.
+ * The program changes the task list and prints it back with printf.
+ * The web page keeps what is printed and sends it again next time, so
+ * the program itself does not need a file.
  *
  * Points: +5 for every completed task.
  *         -3 for every failed task (not done when its day is over).
@@ -19,7 +25,6 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 /* One task. */
 struct Task {
@@ -69,42 +74,41 @@ int completeTask(int index) {
 }
 
 int main() {
+    char today[11] = "", now[6] = "";
     char action[20] = "";
     char taskName[300] = "", taskDate[20] = "", taskTime[20] = "";
-    char today[11], now[6];
     char message[100] = "";  /* stays empty when everything is fine */
     int ring[100];           /* ring[i] = 1 when task i's alarm rings now */
     int daily = 0, index = -1;
     int celebrate = 0;
     int missed = 0;          /* how many tasks failed just now */
     int i;
-    FILE *fp;
-    time_t t;
 
-    /* 1. Today's date and the time now, e.g. today = 2026-12-18, now = 19:00 */
-    t = time(NULL);
-    strftime(today, 11, "%Y-%m-%d", localtime(&t));
-    strftime(now, 6, "%H:%M", localtime(&t));
+    /* 1. Today's date and the time now, sent by the web page,
+          e.g. today = 2026-12-18, now = 19:00
+          (The numbers in %10s and %5s stop the text from being longer
+          than its array.) */
+    scanf("%10s", today);
+    scanf("%5s", now);
 
-    /* 2. Load the saved data (while loop).
-          First line: the points. Then one task per line:
+    /* 2. The saved points and tasks, sent back by the web page (for loop).
+          First the points and how many tasks follow, then one task per line:
               done reminded daily failed date time name
           e.g.  0 0 1 0 2026-12-18 19:00 Read Book
-          (The numbers in %10s, %5s and %299[^\n] stop the text from
-          being longer than its array. %[^\n] reads up to the end of
-          the line, so a name can have spaces.) */
-    fp = fopen("todo_data.txt", "r");
-    if (fp != NULL) {
-        fscanf(fp, "%d", &points);
-        while (count < 100 &&
-               fscanf(fp, "%d %d %d %d %10s %5s %299[^\n]",
-                      &tasks[count].done, &tasks[count].reminded,
-                      &tasks[count].daily, &tasks[count].failed,
-                      tasks[count].date, tasks[count].time,
-                      tasks[count].name) == 7) {
-            count++;
-        }
-        fclose(fp);
+          (%299[^\n] reads up to the end of the line, so a name can have
+          spaces, and 299 stops it from being longer than the array.) */
+    scanf("%d %d", &points, &count);
+    if (count < 0) {
+        count = 0;
+    }
+    if (count > 100) {
+        count = 100;   /* the array has room for 100 tasks */
+    }
+    for (i = 0; i < count; i++) {
+        scanf("%d %d %d %d %10s %5s %299[^\n]",
+              &tasks[i].done, &tasks[i].reminded,
+              &tasks[i].daily, &tasks[i].failed,
+              tasks[i].date, tasks[i].time, tasks[i].name);
     }
 
     /* 3. Failed tasks: not done, and its day is already over.
@@ -185,20 +189,8 @@ int main() {
         }
     }
 
-    /* 7. Save everything (for loop). */
-    fp = fopen("todo_data.txt", "w");
-    if (fp != NULL) {
-        fprintf(fp, "%d\n", points);
-        for (i = 0; i < count; i++) {
-            fprintf(fp, "%d %d %d %d %s %s %s\n",
-                    tasks[i].done, tasks[i].reminded, tasks[i].daily,
-                    tasks[i].failed, tasks[i].date, tasks[i].time,
-                    tasks[i].name);
-        }
-        fclose(fp);
-    }
-
-    /* 8. Answer for the web page (plain text):
+    /* 7. Answer for the web page (plain text). The page shows it and
+          keeps the points and tasks to send back next time.
               line 1:  OK   or   ERROR message
               line 2:  points celebrate missed
               then one line per task:

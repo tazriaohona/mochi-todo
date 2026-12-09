@@ -3,6 +3,8 @@ name: Test and deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,62 +28,67 @@ jobs:
       - name: Test todo.c
         run: |
           set -e
-          mkdir ci && cd ci
-          TODAY=$(date +%F)
-          YESTERDAY=$(date -d yesterday +%F)
+          # The page sends: today, the time now, "points count", the saved
+          # tasks, the action and its values. Fixed values keep the tests
+          # the same on every run.
+          T=2026-12-18
+          Y=2026-12-17
+          N=12:00
           check() { if echo "$out" | grep -qx -- "$1"; then echo "ok: $1"; else echo "FAILED: expected line '$1' in:"; echo "$out"; exit 1; fi; }
 
           echo "--- add a task (name with spaces)"
-          out=$(printf 'add\nRead Book Twice\n%s\n23:59\n1\n' "$TODAY" | ../todo)
+          out=$(printf '%s\n%s\n0 0\nadd\nRead Book Twice\n%s\n23:59\n1\n' "$T" "$N" "$T" | ./todo)
           check "OK"
           check "0 0 0"
-          check "0 0 1 0 0 $TODAY 23:59 Read Book Twice"
+          check "0 0 1 0 0 $T 23:59 Read Book Twice"
 
           echo "--- complete it: +5 points"
-          out=$(printf 'complete\n0\n' | ../todo)
+          out=$(printf '%s\n%s\n0 1\n0 0 1 0 %s 23:59 Read Book Twice\ncomplete\n0\n' "$T" "$N" "$T" | ./todo)
           check "5 0 0"
-          check "1 0 1 0 0 $TODAY 23:59 Read Book Twice"
+          check "1 0 1 0 0 $T 23:59 Read Book Twice"
 
           echo "--- a date in the past is refused"
-          out=$(printf 'add\nOld task\n%s\n10:00\n0\n' "$YESTERDAY" | ../todo)
+          out=$(printf '%s\n%s\n0 0\nadd\nOld task\n%s\n10:00\n0\n' "$T" "$N" "$Y" | ./todo)
           check "ERROR Please choose today or a later date."
 
           echo "--- unknown task number"
-          out=$(printf 'complete\n7\n' | ../todo)
+          out=$(printf '%s\n%s\n0 0\ncomplete\n7\n' "$T" "$N" | ./todo)
           check "ERROR Task not found."
 
           echo "--- failed task: -3 points, only once, cannot be completed"
-          printf '10\n0 0 0 0 %s 08:00 Gym\n' "$YESTERDAY" > todo_data.txt
-          out=$(printf 'list\n' | ../todo)
+          out=$(printf '%s\n%s\n10 1\n0 0 0 0 %s 08:00 Gym\nlist\n' "$T" "$N" "$Y" | ./todo)
           check "7 0 1"
-          check "0 0 0 1 0 $YESTERDAY 08:00 Gym"
-          out=$(printf 'list\n' | ../todo)
+          check "0 0 0 1 0 $Y 08:00 Gym"
+          out=$(printf '%s\n%s\n7 1\n0 0 0 1 %s 08:00 Gym\nlist\n' "$T" "$N" "$Y" | ./todo)
           check "7 0 0"
-          out=$(printf 'complete\n0\n' | ../todo)
+          out=$(printf '%s\n%s\n7 1\n0 0 0 1 %s 08:00 Gym\ncomplete\n0\n' "$T" "$N" "$Y" | ./todo)
           check "ERROR Too late, this task was missed."
 
           echo "--- missed daily task: -3, points stay at 0 or more, comes back today"
-          printf '2\n0 1 1 0 %s 08:00 Walk\n' "$YESTERDAY" > todo_data.txt
-          out=$(printf 'list\n' | ../todo)
+          out=$(printf '%s\n%s\n2 1\n0 1 1 0 %s 08:00 Walk\nlist\n' "$T" "$N" "$Y" | ./todo)
           check "0 0 1"
-          if ! echo "$out" | grep -qE "^0 [01] 1 0 [01] $TODAY 08:00 Walk$"; then echo "FAILED: daily task not moved to today"; echo "$out"; exit 1; fi
+          check "0 1 1 0 1 $T 08:00 Walk"
 
-          echo "--- alarm rings once when its time has come"
-          printf '0\n0 0 0 0 %s 00:00 Wake up\n' "$TODAY" > todo_data.txt
-          out=$(printf 'list\n' | ../todo)
-          check "0 1 0 0 1 $TODAY 00:00 Wake up"
-          out=$(printf 'list\n' | ../todo)
-          check "0 1 0 0 0 $TODAY 00:00 Wake up"
+          echo "--- alarm rings once when its time has come, not before"
+          out=$(printf '%s\n%s\n0 2\n0 0 0 0 %s 11:59 Wake up\n0 0 0 0 %s 12:01 Lunch\nlist\n' "$T" "$N" "$T" "$T" | ./todo)
+          check "0 1 0 0 1 $T 11:59 Wake up"
+          check "0 0 0 0 0 $T 12:01 Lunch"
+          out=$(printf '%s\n%s\n0 1\n0 1 0 0 %s 11:59 Wake up\nlist\n' "$T" "$N" "$T" | ./todo)
+          check "0 1 0 0 0 $T 11:59 Wake up"
 
           echo "--- celebration at 50 points"
-          printf '45\n0 0 0 0 %s 23:59 Last one\n' "$TODAY" > todo_data.txt
-          out=$(printf 'complete\n0\n' | ../todo)
+          out=$(printf '%s\n%s\n45 1\n0 0 0 0 %s 23:59 Last one\ncomplete\n0\n' "$T" "$N" "$T" | ./todo)
           check "50 1 0"
 
           echo "--- delete"
-          out=$(printf 'delete\n0\n' | ../todo)
+          out=$(printf '%s\n%s\n50 1\n1 0 0 0 %s 23:59 Last one\ndelete\n0\n' "$T" "$N" "$T" | ./todo)
           check "50 0 0"
           if [ "$(echo "$out" | wc -l)" -ne 5 ]; then echo "FAILED: task not deleted"; echo "$out"; exit 1; fi
+
+          echo "--- the first run: nothing saved yet"
+          out=$(printf '%s\n%s\n0 0\nlist\n' "$T" "$N" | ./todo)
+          check "OK"
+          check "0 0 0"
           echo "All C tests passed."
 
       - uses: mymindstorm/setup-emsdk@v14
@@ -103,6 +110,8 @@ jobs:
           path: site
 
   deploy:
+    # Pull requests are only tested; main is put online.
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
